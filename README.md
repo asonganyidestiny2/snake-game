@@ -1,2 +1,2 @@
-i just created a madern snake game a weather  web app
+i just created a modern snake game a weather  web app
 👉 check this out.
