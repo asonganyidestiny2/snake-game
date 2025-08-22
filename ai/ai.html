@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Weather App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Google Fonts for modern look -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: linear-gradient(135deg, #74ebd5 0%, #ACB6E5 100%);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .weather-app {
+      background: rgba(255,255,255,0.9);
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(44,62,80,0.2);
+      padding: 32px 24px;
+      max-width: 350px;
+      width: 100%;
+      text-align: center;
+    }
+    .weather-app h1 {
+      font-size: 2rem;
+      margin-bottom: 16px;
+      font-weight: 700;
+    }
+    .search-box {
+      display: flex;
+      margin-bottom: 20px;
+    }
+    .search-box input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px 0 0 8px;
+      font-size: 1rem;
+      outline: none;
+    }
+    .search-box button {
+      padding: 8px 16px;
+      border: none;
+      background: #74ebd5;
+      color: #333;
+      font-weight: 700;
+      border-radius: 0 8px 8px 0;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .search-box button:hover {
+      background: #ACB6E5;
+    }
+    .weather-info {
+      margin-top: 16px;
+      font-size: 1.1rem;
+    }
+    .weather-icon {
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 12px;
+      display: block;
+    }
+    .features {
+      margin-top: 24px;
+      font-size: 0.95rem;
+      color: #555;
+      text-align: left;
+    }
+    .features ul {
+      padding-left: 18px;
+      margin: 0;
+    }
+    .error {
+      color: #e74c3c;
+      margin-top: 12px;
+    }
+    .loader {
+      margin: 24px auto;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #74ebd5;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      animation: spin 1s linear infinite;
+      display: none;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg);}
+      100% { transform: rotate(360deg);}
+    }
+  </style>
+</head>
+<body>
+  <div class="weather-app">
+    <h1>Weather App</h1>
+    <div class="search-box">
+      <input type="text" id="city-input" placeholder="Enter city name">
+      <button id="search-btn">Search</button>
+    </div>
+    <div class="loader" id="loader"></div>
+    <div class="weather-info" id="weather-info"></div>
+    <div class="error" id="error"></div>
+    <div class="features">
+      <strong>Features:</strong>
+      <ul>
+        <li>Real-time weather updates</li>
+        <li>Search by city</li>
+        <li>Temperature, humidity, wind speed</li>
+        <li>Weather condition icon</li>
+        <li>Auto-refresh every minute</li>
+        <li>Responsive modern interface</li>
+      </ul>
+    </div>
+  </div>
+  <script>
+    // Free API: https://open-meteo.com/
+    // Docs: https://open-meteo.com/en/docs
+    // We'll use current weather endpoint
+
+    const weatherInfo = document.getElementById('weather-info');
+    const errorDiv = document.getElementById('error');
+    const loader = document.getElementById('loader');
+    const cityInput = document.getElementById('city-input');
+    const searchBtn = document.getElementById('search-btn');
+
+    let currentCity = '';
+    let refreshInterval = null;
+
+    async function getCoordinates(city) {
+      // Use Open-Meteo geocoding API
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.results && data.results.length > 0) {
+        return {
+          lat: data.results[0].latitude,
+          lon: data.results[0].longitude,
+          name: data.results[0].name,
+          country: data.results[0].country
+        };
+      } else {
+        throw new Error('City not found');
+      }
+    }
+
+    async function getWeather(lat, lon) {
+      // Use Open-Meteo current weather API
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.current_weather) {
+        return data.current_weather;
+      } else {
+        throw new Error('Weather data not available');
+      }
+    }
+
+    function getWeatherIcon(code) {
+      // Simple mapping for weather codes
+      // See: https://open-meteo.com/en/docs#api_form
+      if (code === 0) return '☀️'; // Clear
+      if (code <= 2) return '🌤️'; // Mainly clear
+      if (code <= 3) return '☁️'; // Cloudy
+      if (code <= 45) return '🌫️'; // Fog
+      if (code <= 57) return '🌧️'; // Drizzle
+      if (code <= 67) return '🌦️'; // Rain
+      if (code <= 77) return '🌨️'; // Snow
+      if (code <= 99) return '⛈️'; // Thunderstorm
+      return '❓';
+    }
+
+    async function showWeather(city) {
+      loader.style.display = 'block';
+      weatherInfo.innerHTML = '';
+      errorDiv.textContent = '';
+      try {
+        const coords = await getCoordinates(city);
+        const weather = await getWeather(coords.lat, coords.lon);
+        weatherInfo.innerHTML = `
+          <div>
+            <span class="weather-icon" style="font-size:3rem;">${getWeatherIcon(weather.weathercode)}</span>
+          </div>
+          <div><strong>${coords.name}, ${coords.country}</strong></div>
+          <div>Temperature: <strong>${weather.temperature}°C</strong></div>
+          <div>Wind: <strong>${weather.windspeed} km/h</strong></div>
+          <div>Humidity: <strong>N/A</strong></div>
+          <div>Condition: <strong>${getConditionText(weather.weathercode)}</strong></div>
+          <div style="font-size:0.9rem;color:#888;margin-top:8px;">Last updated: ${new Date().toLocaleTimeString()}</div>
+        `;
+        currentCity = city;
+        // Start auto-refresh
+        if (refreshInterval) clearInterval(refreshInterval);
+        refreshInterval = setInterval(() => showWeather(currentCity), 60000);
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        weatherInfo.innerHTML = '';
+      } finally {
+        loader.style.display = 'none';
+      }
+    }
+
+    function getConditionText(code) {
+      // See: https://open-meteo.com/en/docs#api_form
+      if (code === 0) return 'Clear sky';
+      if (code === 1) return 'Mainly clear';
+      if (code === 2) return 'Partly cloudy';
+      if (code === 3) return 'Overcast';
+      if (code === 45 || code === 48) return 'Fog';
+      if (code >= 51 && code <= 57) return 'Drizzle';
+      if (code >= 61 && code <= 67) return 'Rain';
+      if (code >= 71 && code <= 77) return 'Snow';
+      if (code >= 80 && code <= 82) return 'Rain showers';
+      if (code >= 95 && code <= 99) return 'Thunderstorm';
+      return 'Unknown';
+    }
+
+    searchBtn.addEventListener('click', () => {
+      const city = cityInput.value.trim();
+      if (city) showWeather(city);
+    });
+
+    cityInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const city = cityInput.value.trim();
+        if (city) showWeather(city);
+      }
+    });
+
+    // Default city on load
+    showWeather('Buea');
+  </script>
+</body>
+</html>

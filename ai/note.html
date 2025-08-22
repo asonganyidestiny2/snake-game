@@ -1,0 +1,207 @@
+<!-- Replace the video source with a flowering background video (royalty-free from Pexels) -->
+<video class="bg-video" autoplay loop muted playsinline></video>
+  <source src="https://videos.pexels.com/video-files/856982.mp4" type="video/mp4">
+  <!-- fallback image -->
+  <img src="https://images.pexels.com/photos/36753/flower-purple-lical-blosso.jpg" alt="Flowering Background" />
+</video>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      overflow: hidden;
+    }
+    body {
+      position: relative;
+      height: 100vh;
+      width: 100vw;
+      color: #fff;
+    }
+    .bg-video {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      object-fit: cover;
+      z-index: -1;
+      filter: brightness(0.5) blur(2px);
+    }
+    .app-container {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(30, 30, 30, 0.7);
+      border-radius: 24px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      padding: 40px 32px;
+      min-width: 350px;
+      max-width: 90vw;
+      text-align: center;
+      backdrop-filter: blur(6px);
+    }
+    .quote {
+      font-size: 1.5rem;
+      font-weight: 500;
+      margin-bottom: 18px;
+      line-height: 1.4;
+      letter-spacing: 0.02em;
+      transition: opacity 0.3s;
+    }
+    .author {
+      font-size: 1rem;
+      font-style: italic;
+      color: #b0e0ff;
+      margin-bottom: 28px;
+      opacity: 0.8;
+    }
+    .controls {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .btn {
+      background: linear-gradient(90deg, #00c6fb 0%, #005bea 100%);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .btn:active {
+      transform: scale(0.97);
+      background: linear-gradient(90deg, #005bea 0%, #00c6fb 100%);
+    }
+    .copied {
+      position: absolute;
+      top: 12px; right: 24px;
+      background: #00c6fb;
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      z-index: 2;
+    }
+    .copied.show {
+      opacity: 1;
+    }
+    @media (max-width: 500px) {
+      .app-container {
+        padding: 18px 8px;
+        min-width: 90vw;
+      }
+      .quote {
+        font-size: 1.1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background video (royalty-free from Pexels) -->
+  <video class="bg-video" autoplay loop muted playsinline>
+    <source src="https://videos.pexels.com/video-files/857195.mp4" type="video/mp4">
+    <!-- fallback image -->
+    <img src="https://images.pexels.com/photos/355465/pexels-photo-355465.jpeg" alt="Background" />
+  </video>
+  <div class="app-container">
+    <div class="copied" id="copiedMsg">Copied!</div>
+    <div class="quote" id="quoteText"></div>
+    <div class="author" id="quoteAuthor"></div>
+    <div class="controls">
+      <button class="btn" id="prevBtn">&#8592; Previous</button>
+      <button class="btn" id="nextBtn">Next &#8594;</button>
+      <button class="btn" id="copyBtn">Copy</button>
+      <button class="btn" id="shareBtn">Share</button>
+    </div>
+  </div>
+  <script>
+    // Bulky quotes array
+    const quotes = [
+      { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
+      { text: "Success is not final, failure is not fatal: It is the courage to continue that counts.", author: "Winston Churchill" },
+      { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
+      { text: "Your time is limited, don't waste it living someone else's life.", author: "Steve Jobs" },
+      { text: "Dream big and dare to fail.", author: "Norman Vaughan" },
+      { text: "The best way to predict the future is to create it.", author: "Peter Drucker" },
+      { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
+      { text: "Everything you can imagine is real.", author: "Pablo Picasso" },
+      { text: "Do what you can, with what you have, where you are.", author: "Theodore Roosevelt" },
+      { text: "Act as if what you do makes a difference. It does.", author: "William James" },
+      { text: "Happiness is not something ready made. It comes from your own actions.", author: "Dalai Lama" },
+      { text: "The harder you work for something, the greater you'll feel when you achieve it.", author: "Unknown" },
+      { text: "Push yourself, because no one else is going to do it for you.", author: "Unknown" },
+      { text: "Great things never come from comfort zones.", author: "Unknown" },
+      { text: "Success doesn’t just find you. You have to go out and get it.", author: "Unknown" },
+      { text: "Dream it. Wish it. Do it.", author: "Unknown" },
+      { text: "Sometimes later becomes never. Do it now.", author: "Unknown" },
+      { text: "Little things make big days.", author: "Unknown" },
+      { text: "Don’t stop when you’re tired. Stop when you’re done.", author: "Unknown" },
+      { text: "Wake up with determination. Go to bed with satisfaction.", author: "Unknown" },
+      // Add more quotes as needed for bulkiness
+    ];
+
+    let currentIndex = 0;
+
+    function showQuote(index) {
+      const quote = quotes[index];
+      document.getElementById('quoteText').textContent = `"${quote.text}"`;
+      document.getElementById('quoteAuthor').textContent = `— ${quote.author}`;
+    }
+
+    function nextQuote() {
+      currentIndex = (currentIndex + 1) % quotes.length;
+      showQuote(currentIndex);
+    }
+
+    function prevQuote() {
+      currentIndex = (currentIndex - 1 + quotes.length) % quotes.length;
+      showQuote(currentIndex);
+    }
+
+    function copyQuote() {
+      const quote = quotes[currentIndex];
+      const text = `"${quote.text}" — ${quote.author}`;
+      navigator.clipboard.writeText(text).then(() => {
+        const msg = document.getElementById('copiedMsg');
+        msg.classList.add('show');
+        setTimeout(() => msg.classList.remove('show'), 1200);
+      });
+    }
+
+    function shareQuote() {
+      const quote = quotes[currentIndex];
+      const text = `"${quote.text}" — ${quote.author}`;
+      if (navigator.share) {
+        navigator.share({
+          title: 'Quote',
+          text: text,
+          url: window.location.href
+        });
+      } else {
+        alert('Share not supported on this browser.');
+      }
+    }
+
+    document.getElementById('nextBtn').onclick = nextQuote;
+    document.getElementById('prevBtn').onclick = prevQuote;
+    document.getElementById('copyBtn').onclick = copyQuote;
+    document.getElementById('shareBtn').onclick = shareQuote;
+
+    // Initial quote
+    showQuote(currentIndex);
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') nextQuote();
+      if (e.key === 'ArrowLeft') prevQuote();
+      if (e.key === 'c') copyQuote();
+      if (e.key === 's') shareQuote();
+    });
+  </script>
+</body>
+</html>

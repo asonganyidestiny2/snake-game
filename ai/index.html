@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Recipe Finder App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Google Fonts for modern look -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: #f5f6fa;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 32px;
+    }
+    h1 {
+      text-align: center;
+      color: #2d3436;
+      margin-bottom: 24px;
+    }
+    form {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #dfe6e9;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    button {
+      padding: 12px 24px;
+      background: #0984e3;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background: #74b9ff;
+    }
+    .recipes {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .recipe-card {
+      background: #f1f2f6;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .recipe-card img {
+      width: 80px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #dfe6e9;
+    }
+    .recipe-info {
+      flex: 1;
+    }
+    .recipe-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #0984e3;
+      margin: 0 0 8px 0;
+    }
+    .recipe-link {
+      text-decoration: none;
+      color: #636e72;
+      font-size: 0.95rem;
+      transition: color 0.2s;
+    }
+    .recipe-link:hover {
+      color: #0984e3;
+    }
+    .loading, .error {
+      text-align: center;
+      color: #636e72;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Recipe Finder</h1>
+    <form id="searchForm">
+      <input type="text" id="ingredientsInput" placeholder="Enter ingredients (comma separated)" required>
+      <button type="submit">Find Recipes</button>
+    </form>
+    <div id="results" class="recipes"></div>
+    <div id="loading" class="loading" style="display:none;">Loading...</div>
+    <div id="error" class="error" style="display:none;"></div>
+  </div>
+  <script>
+    // Using TheMealDB free API: https://www.themealdb.com/api.php
+    const form = document.getElementById('searchForm');
+    const input = document.getElementById('ingredientsInput');
+    const results = document.getElementById('results');
+    const loading = document.getElementById('loading');
+    const error = document.getElementById('error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ingredients = input.value.trim();
+      if (!ingredients) return;
+
+      results.innerHTML = '';
+      error.style.display = 'none';
+      loading.style.display = 'block';
+
+      try {
+        // TheMealDB only supports searching by one ingredient at a time
+        // We'll search for each ingredient and combine results
+        const ingredientList = ingredients.split(',').map(i => i.trim()).filter(i => i);
+        let allMeals = [];
+        for (const ingredient of ingredientList) {
+          const res = await fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(ingredient)}`);
+          const data = await res.json();
+          if (data.meals) {
+            allMeals = allMeals.concat(data.meals);
+          }
+        }
+        // Remove duplicates by meal id
+        const uniqueMeals = Object.values(allMeals.reduce((acc, meal) => {
+          acc[meal.idMeal] = meal;
+          return acc;
+        }, {}));
+
+        if (uniqueMeals.length === 0) {
+          error.textContent = 'No recipes found for these ingredients.';
+          error.style.display = 'block';
+        } else {
+          results.innerHTML = uniqueMeals.map(meal => `
+            <div class="recipe-card">
+              <img src="${meal.strMealThumb}" alt="${meal.strMeal}">
+              <div class="recipe-info">
+                <div class="recipe-title">${meal.strMeal}</div>
+                <a class="recipe-link" href="https://www.themealdb.com/meal/${meal.idMeal}" target="_blank">View Recipe</a>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        error.textContent = 'Error fetching recipes. Please try again.';
+        error.style.display = 'block';
+      } finally {
+        loading.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html></form></div>

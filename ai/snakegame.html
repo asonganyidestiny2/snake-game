@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Modern Snake Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #222;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      margin-top: 30px;
+      background: #333;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    #gameArea {
+      background: #222;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      display: block;
+      background-size: cover;
+      background-position: center;
+      border-radius: 12px;
+    }
+    .controls, .scoreboard {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .controls button, .settings-btn {
+      background: #444;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 18px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .controls button:hover, .settings-btn:hover {
+      background: #666;
+    }
+    .settings-panel {
+      position: absolute;
+      top: 60px;
+      right: 0;
+      background: #222;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      padding: 20px;
+      min-width: 320px;
+      z-index: 10;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      color: #fff;
+    }
+    .settings-panel label {
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+    .settings-panel input[type="file"] {
+      margin-bottom: 8px;
+    }
+    .settings-panel select, .settings-panel input[type="range"] {
+      width: 100%;
+      margin-bottom: 8px;
+    }
+    .settings-panel .close-btn {
+      align-self: flex-end;
+      background: #444;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 4px 12px;
+      cursor: pointer;
+      margin-top: -8px;
+      margin-bottom: 8px;
+    }
+    .scoreboard span {
+      font-weight: bold;
+      font-size: 1.1rem;
+    }
+    @media (max-width: 600px) {
+      .container {
+        padding: 8px;
+      }
+      .settings-panel {
+        min-width: 220px;
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="scoreboard">
+      <span>Score: <span id="score">0</span></span>
+      <span>Highscore: <span id="highscore">0</span></span>
+      <span>Difficulty: <span id="difficultyLabel">Easy</span></span>
+    </div>
+    <div id="gameArea">
+      <canvas id="gameCanvas" width="400" height="400"></canvas>
+    </div>
+    <div class="controls">
+      <button id="startBtn">Start</button>
+      <button id="pauseBtn">Pause</button>
+      <button id="restartBtn">Restart</button>
+      <button class="settings-btn" id="settingsBtn">Settings ⚙️</button>
+    </div>
+    <div class="settings-panel" id="settingsPanel">
+      <button class="close-btn" id="closeSettingsBtn">✖</button>
+      <div>
+        <label for="difficultySelect">Difficulty:</label>
+        <select id="difficultySelect">
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+      <div>
+        <label for="bgUpload">Game Area Background Image:</label>
+        <input type="file" id="bgUpload" accept="image/*">
+      </div>
+      <div>
+        <label for="musicUpload">Game Music:</label>
+        <input type="file" id="musicUpload" accept="audio/*">
+        <label for="musicVolume">Music Volume:</label>
+        <input type="range" id="musicVolume" min="0" max="1" step="0.01" value="0.5">
+      </div>
+      <div>
+        <label for="eatSoundUpload">Eating Sound:</label>
+        <input type="file" id="eatSoundUpload" accept="audio/*">
+      </div>
+      <div>
+        <label for="gameOverSoundUpload">Game Over Sound:</label>
+        <input type="file" id="gameOverSoundUpload" accept="audio/*">
+      </div>
+      <div>
+        <label for="startSoundUpload">Start Sound:</label>
+        <input type="file" id="startSoundUpload" accept="audio/*">
+      </div>
+    </div>
+  </div>
+  <audio id="musicAudio" loop></audio>
+  <audio id="eatAudio"></audio>
+  <audio id="gameOverAudio"></audio>
+  <audio id="startAudio"></audio>
+  <script>
+    // --- Game Variables ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const highscoreEl = document.getElementById('highscore');
+    const difficultyLabel = document.getElementById('difficultyLabel');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const difficultySelect = document.getElementById('difficultySelect');
+    const bgUpload = document.getElementById('bgUpload');
+    const musicUpload = document.getElementById('musicUpload');
+    const musicAudio = document.getElementById('musicAudio');
+    const musicVolume = document.getElementById('musicVolume');
+    const eatSoundUpload = document.getElementById('eatSoundUpload');
+    const eatAudio = document.getElementById('eatAudio');
+    const gameOverSoundUpload = document.getElementById('gameOverSoundUpload');
+    const gameOverAudio = document.getElementById('gameOverAudio');
+    const startSoundUpload = document.getElementById('startSoundUpload');
+    const startAudio = document.getElementById('startAudio');
+    const gameArea = document.getElementById('gameArea');
+
+    // --- Default Sounds ---
+    const defaultEatSound = "https://cdn.jsdelivr.net/gh/rohitguptab/audio-assets/snake-eat.mp3";
+    const defaultGameOverSound = "https://cdn.jsdelivr.net/gh/rohitguptab/audio-assets/snake-gameover.mp3";
+    const defaultStartSound = "https://cdn.jsdelivr.net/gh/rohitguptab/audio-assets/snake-start.mp3";
+    const defaultMusic = "https://cdn.jsdelivr.net/gh/rohitguptab/audio-assets/snake-music.mp3";
+
+    // --- Game State ---
+    let snake = [];
+    let direction = 'right';
+    let nextDirection = 'right';
+    let food = {};
+    let score = 0;
+    let highscore = 0;
+    let running = false;
+    let paused = false;
+    let intervalId = null;
+    let difficulty = 'easy';
+    let speed = 120;
+    let bgImage = null;
+
+    // --- Difficulty Settings ---
+    const difficultySpeeds = {
+      easy: 120,
+      medium: 80,
+      hard: 50
+    };
+
+    // --- Highscore Storage ---
+    function loadHighscore() {
+      const hs = localStorage.getItem('snake_highscore_' + difficulty);
+      highscore = hs ? parseInt(hs) : 0;
+      highscoreEl.textContent = highscore;
+    }
+    function saveHighscore() {
+      if (score > highscore) {
+        highscore = score;
+        localStorage.setItem('snake_highscore_' + difficulty, highscore);
+        highscoreEl.textContent = highscore;
+      }
+    }
+
+    // --- Game Functions ---
+    function resetGame() {
+      snake = [
+        {x: 8, y: 10},
+        {x: 7, y: 10},
+        {x: 6, y: 10}
+      ];
+      direction = 'right';
+      nextDirection = 'right';
+      score = 0;
+      scoreEl.textContent = score;
+      spawnFood();
+      paused = false;
+      running = false;
+      draw();
+    }
+
+    function spawnFood() {
+      let valid = false;
+      while (!valid) {
+        food.x = Math.floor(Math.random() * 20);
+        food.y = Math.floor(Math.random() * 20);
+        valid = !snake.some(seg => seg.x === food.x && seg.y === food.y);
+      }
+    }
+
+    function draw() {
+      // Draw background
+      if (bgImage) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.fillStyle = "#222";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      // Draw grid (modern look)
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      ctx.strokeStyle = "#fff";
+      for (let i = 0; i <= 400; i += 20) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 400);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(400, i);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Draw snake
+      for (let i = 0; i < snake.length; i++) {
+        ctx.fillStyle = i === 0 ? "#00e676" : "#26c6da";
+        ctx.shadowColor = "#00e676";
+        ctx.shadowBlur = i === 0 ? 8 : 0;
+        ctx.fillRect(snake[i].x * 20, snake[i].y * 20, 20, 20);
+        ctx.shadowBlur = 0;
+      }
+
+      // Draw food
+      ctx.save();
+      ctx.fillStyle = "#ff1744";
+      ctx.beginPath();
+      ctx.arc(food.x * 20 + 10, food.y * 20 + 10, 8, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function gameLoop() {
+      if (!running || paused) return;
+      // Move snake
+      let head = {...snake[0]};
+      switch (nextDirection) {
+        case 'left': head.x -= 1; break;
+        case 'right': head.x += 1; break;
+        case 'up': head.y -= 1; break;
+        case 'down': head.y += 1; break;
+      }
+      direction = nextDirection;
+
+      // Check collision
+      if (
+        head.x < 0 || head.x >= 20 ||
+        head.y < 0 || head.y >= 20 ||
+        snake.some(seg => seg.x === head.x && seg.y === head.y)
+      ) {
+        running = false;
+        saveHighscore();
+        playSound(gameOverAudio);
+        draw();
+        return;
+      }
+
+      // Eat food
+      if (head.x === food.x && head.y === food.y) {
+        snake.unshift(head);
+        score += 1;
+        scoreEl.textContent = score;
+        playSound(eatAudio);
+        spawnFood();
+      } else {
+        snake.unshift(head);
+        snake.pop();
+      }
+      draw();
+    }
+
+    function startGame() {
+      if (running) return;
+      running = true;
+      paused = false;
+      playSound(startAudio);
+      playMusic();
+      intervalId = setInterval(gameLoop, speed);
+    }
+
+    function pauseGame() {
+      if (!running) return;
+      paused = !paused;
+      if (paused) {
+        clearInterval(intervalId);
+        musicAudio.pause();
+      } else {
+        playMusic();
+        intervalId = setInterval(gameLoop, speed);
+      }
+    }
+
+    function restartGame() {
+      clearInterval(intervalId);
+      resetGame();
+      startGame();
+    }
+
+    function setDifficulty(diff) {
+      difficulty = diff;
+      speed = difficultySpeeds[diff];
+      difficultyLabel.textContent = diff.charAt(0).toUpperCase() + diff.slice(1);
+      loadHighscore();
+      if (running) {
+        clearInterval(intervalId);
+        intervalId = setInterval(gameLoop, speed);
+      }
+    }
+
+    // --- Sound Functions ---
+    function playSound(audioEl) {
+      audioEl.currentTime = 0;
+      audioEl.play();
+    }
+    function playMusic() {
+      musicAudio.volume = parseFloat(musicVolume.value);
+      musicAudio.currentTime = 0;
+      musicAudio.play();
+    }
+
+    // --- Event Listeners ---
+    document.addEventListener('keydown', e => {
+      if (!running) return;
+      switch (e.key) {
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+          if (direction !== 'right') nextDirection = 'left';
+          break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+          if (direction !== 'left') nextDirection = 'right';
+          break;
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+          if (direction !== 'down') nextDirection = 'up';
+          break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+          if (direction !== 'up') nextDirection = 'down';
+          break;
+        case ' ':
+          pauseGame();
+          break;
+      }
+    });
+
+    startBtn.onclick = () => startGame();
+    pauseBtn.onclick = () => pauseGame();
+    restartBtn.onclick = () => restartGame();
+
+    settingsBtn.onclick = () => {
+      settingsPanel.style.display = 'flex';
+    };
+    closeSettingsBtn.onclick = () => {
+      settingsPanel.style.display = 'none';
+    };
+
+    difficultySelect.onchange = (e) => {
+      setDifficulty(e.target.value);
+    };
+
+    bgUpload.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          bgImage = new Image();
+          bgImage.src = ev.target.result;
+          bgImage.onload = () => draw();
+          canvas.style.backgroundImage = `url('${ev.target.result}')`;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        bgImage = null;
+        canvas.style.backgroundImage = '';
+        draw();
+      }
+    };
+
+    musicUpload.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const url = URL.createObjectURL(file);
+        musicAudio.src = url;
+      } else {
+        musicAudio.src = defaultMusic;
+      }
+    };
+    musicVolume.oninput = () => {
+      musicAudio.volume = parseFloat(musicVolume.value);
+    };
+
+    eatSoundUpload.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        eatAudio.src = URL.createObjectURL(file);
+      } else {
+        eatAudio.src = defaultEatSound;
+      }
+    };
+    gameOverSoundUpload.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        gameOverAudio.src = URL.createObjectURL(file);
+      } else {
+        gameOverAudio.src = defaultGameOverSound;
+      }
+    };
+    startSoundUpload.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        startAudio.src = URL.createObjectURL(file);
+      } else {
+        startAudio.src = defaultStartSound;
+      }
+    };
+
+    // --- Initialization ---
+    function init() {
+      // Load default sounds/music
+      eatAudio.src = defaultEatSound;
+      gameOverAudio.src = defaultGameOverSound;
+      startAudio.src = defaultStartSound;
+      musicAudio.src = defaultMusic;
+      musicAudio.volume = parseFloat(musicVolume.value);
+
+      setDifficulty('easy');
+      resetGame();
+      draw();
+    }
+
+    init();
+  </script>
+</body>
+</html></div>
